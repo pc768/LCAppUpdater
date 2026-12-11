@@ -2479,6 +2479,59 @@ static NSString *LCUpdaterDownloadsSummary(void) {
         }
     }];
 }
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView leadingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
+    // 1.5.19: right swipe (leading) to share an archived IPA. Only the
+    // archived section has a file to share; in-progress rows and the
+    // Clear All row return nil. Left swipe to delete (canEditRow +
+    // commitEditingStyle) is untouched.
+    if (indexPath.section != 1 || indexPath.row >= (NSInteger)_archives.count) {
+        return nil;
+    }
+    LCUpdaterArchivedIPA *archived = _archives[indexPath.row];
+    __weak typeof(self) weakSelf = self;
+    UIContextualAction *shareAction = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
+                                                                              title:LCLocalized(@"分享")
+                                                                            handler:^(__unused UIContextualAction *action, __unused UIView *sourceView, void (^completionHandler)(BOOL)) {
+        LCUpdaterDownloadsViewController *controller = weakSelf;
+        if (!controller) {
+            completionHandler(NO);
+            return;
+        }
+        LCUpdaterLightHaptic();
+        [controller shareArchivedIPA:archived fromIndexPath:indexPath];
+        completionHandler(YES);
+    }];
+    shareAction.backgroundColor = [UIColor systemBlueColor];
+    shareAction.image = [UIImage systemImageNamed:@"square.and.arrow.up"];
+    UISwipeActionsConfiguration *config = [UISwipeActionsConfiguration configurationWithActions:@[shareAction]];
+    // Do not share on a full swipe by accident; the user taps 分享.
+    config.performsFirstActionWithFullSwipe = NO;
+    return config;
+}
+- (void)shareArchivedIPA:(LCUpdaterArchivedIPA *)archived fromIndexPath:(NSIndexPath *)indexPath {
+    // Archived IPA has no fileURL property; build it from filePath, the
+    // same way installArchivedIPA: does.
+    NSURL *fileURL = archived.filePath.length ? [NSURL fileURLWithPath:archived.filePath] : nil;
+    if (!fileURL || ![[NSFileManager defaultManager] fileExistsAtPath:fileURL.path]) {
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:LCLocalized(@"文件不存在")
+                                                                       message:LCLocalized(@"该 IPA 文件已不存在，请重新下载。")
+                                                                preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:LCLocalized(@"好") style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:alert animated:YES completion:nil];
+        return;
+    }
+    // The file URL is the activity item, so the system share sheet offers
+    // Save to Files (system folder), AirDrop, Mail, etc. The archive file
+    // itself is not moved or deleted.
+    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[fileURL] applicationActivities:nil];
+    UIPopoverPresentationController *popover = share.popoverPresentationController;
+    UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:indexPath];
+    if (popover) {
+        popover.sourceView = cell ?: self.view;
+        popover.sourceRect = cell ? cell.bounds : CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
+    }
+    [self presentViewController:share animated:YES completion:nil];
+}
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (indexPath.section == 2) {

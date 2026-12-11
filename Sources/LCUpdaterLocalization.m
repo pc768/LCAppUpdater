@@ -628,6 +628,9 @@ static NSDictionary<NSString *, NSString *> *LCUpdaterEnglishStrings(void) {
             @"批量下载进行中": @"Batch Download in Progress",
             @"该应用正在批量下载中，请等待下载完成后再安装。": @"This app is being downloaded as part of the batch. Please wait for the batch download to finish, then install it.",
             @"安装 %@ %@": @"Install %@ %@",
+            @"分享": @"Share",
+            @"文件不存在": @"File Not Found",
+            @"该 IPA 文件已不存在，请重新下载。": @"This IPA file no longer exists. Please download it again.",
         };
     });
     return strings;
